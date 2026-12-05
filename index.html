@@ -287,7 +287,25 @@
 				</article>
 			</section>
 		</main>
+
+		<audio id="bgm" src="assets/audio/bgm.mp3" loop preload="auto"></audio>
+
 		<script src="assets/js/data.js"></script>
 		<script src="assets/js/game.js"></script>
+
+		<script>
+			const bgm = document.getElementById("bgm");
+			bgm.volume = 0.30;
+			let musicStarted = false;
+			document.addEventListener("click", function () {
+				if (musicStarted) return;
+
+				bgm.play()
+					.then(() => {
+						musicStarted = true;
+					})
+					.catch(console.error);
+			});
+		</script>
 	</body>
 </html>
