@@ -516,10 +516,10 @@
 		$('modal-title').textContent = node.title;
 		$('modal-content').innerHTML = contentFor(node.id);
 		$('modal-layer').hidden = false;
-		beep(540, .07);
+		beep(540, .07, 0, .3);
 		setTimeout(() => $('modal-close').focus(), 20);
 	}
-	function closeModal() { modalOpen = false; $('modal-layer').hidden = true; }
+	function closeModal() { modalOpen = false; $('modal-layer').hidden = true; beep(540, .07, 0, .3); }
 	function interact() {
 		if (!started || modalOpen || helpOpen || !imageViewer.hidden) return;
 		const node = getCurrentNode();
@@ -547,7 +547,7 @@
 		updateViewer();
 	}
 
-	function beep(frequency = 440, duration = .07, delay = 0) {
+	function beep(frequency = 440, duration = .07, delay = 0, volume = .06) {
 		if (!soundOn) return;
 		try {
 			audioContext = audioContext || new (window.AudioContext || window.webkitAudioContext)();
@@ -555,7 +555,7 @@
 			const oscillator = audioContext.createOscillator(), gain = audioContext.createGain();
 			const start = audioContext.currentTime + delay;
 			oscillator.type = 'sine'; oscillator.frequency.value = frequency;
-			gain.gain.setValueAtTime(.0001, start); gain.gain.exponentialRampToValueAtTime(.06, start + .012);
+			gain.gain.setValueAtTime(.0001, start); gain.gain.exponentialRampToValueAtTime(volume, start + .012);
 			gain.gain.exponentialRampToValueAtTime(.0001, start + duration);
 			oscillator.connect(gain); gain.connect(audioContext.destination);
 			oscillator.start(start); oscillator.stop(start + duration + .02);
@@ -569,7 +569,7 @@
 		$('touch-controls').style.display = '';
 		updateMission();
 		showToast('WELCOME TO MCSANS.DEV · USE ARROWS / WASD TO MOVE');
-		beep(490, .08); beep(730, .1, .1);
+		beep(490, .08, 0, .12); beep(730, .1, .1, .12);
 		canvas.focus?.();
 	}
 
