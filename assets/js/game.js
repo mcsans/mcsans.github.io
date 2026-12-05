@@ -533,14 +533,28 @@
 	});
 
 	const actionButton = $('touch-action');
-	actionButton.addEventListener('pointerdown', event => {
+
+	actionButton.addEventListener('click', event => {
 		event.preventDefault();
-		if (!started) startGame();
-		else interact();
-		actionButton.classList.add('pressed');
-		try { actionButton.setPointerCapture(event.pointerId); } catch (_) { /* ignored */ }
+		event.stopPropagation();
+
+		if (!started) {
+			startGame();
+			return;
+		}
+
+		interact();
 	});
-	['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => actionButton.addEventListener(type, () => actionButton.classList.remove('pressed')));
+
+	actionButton.addEventListener('pointerdown', () => {
+		actionButton.classList.add('pressed');
+	});
+
+	['pointerup', 'pointercancel', 'pointerleave'].forEach(type => {
+		actionButton.addEventListener(type, () => {
+			actionButton.classList.remove('pressed');
+		});
+	});
 
 	// Tap/click an open patch of the map to walk there; keyboard or D-pad takes over immediately.
 	canvas.addEventListener('pointerdown', event => {
