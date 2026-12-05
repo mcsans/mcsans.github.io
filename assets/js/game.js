@@ -15,8 +15,71 @@
 	let viewW = 1, viewH = 1, dpr = 1;
 	let camera = { x: 0, y: 0 };
 	let lastFrame = 0, frameNo = 0;
-	let started = false, modalOpen = false, helpOpen = false, soundOn = false;
+	let started = false, modalOpen = false, helpOpen = false, soundOn = true;
 	let audioContext = null, toastTimer = 0;
+
+	const walkAudio = new Audio('assets/audio/walk.mp3');
+	walkAudio.loop = true;
+	walkAudio.volume = 0.03;
+	let walkAudioUnavailable = false;
+	walkAudio.addEventListener('error', () => {
+		walkAudioUnavailable = true;
+	});
+
+	function syncWalkAudio(isMoving) {
+		const shouldPlay =
+			isMoving && soundOn && started && !modalOpen && !helpOpen;
+
+		if (!shouldPlay) {
+			walkAudio.pause();
+
+			if (walkAudio.readyState > 0) {
+				walkAudio.currentTime = 0;
+			}
+			return;
+		}
+
+		if (walkAudio.paused && !walkAudioUnavailable) {
+			walkAudio.play().catch(() => {
+				walkAudioUnavailable = true;
+			});
+		}
+	}
+
+	const levelUpAudio = new Audio('assets/audio/level-up.mp3');
+	levelUpAudio.volume = 0.075;
+	const congratsAudio = new Audio('assets/audio/congrats.mp3');
+	congratsAudio.volume = 1;
+	let congratsPlayed = false;
+	let resumeBgmAfterCongrats = false;
+	function checkCongratsMilestone() {
+		const shardCount = fragments.filter(f => f.got).length;
+
+		if (congratsPlayed || (shardCount < 8 && visited.size < 5)) {
+			return false;
+		}
+
+		congratsPlayed = true;
+		showToast('CONGRATULATIONS! MILESTONE UNLOCKED!', 21000);
+
+		if (soundOn) {
+			resumeBgmAfterCongrats = !bgm.paused;
+
+			bgm.pause();
+
+			congratsAudio.currentTime = 0;
+			congratsAudio.play().catch(() => {
+				if (resumeBgmAfterCongrats && soundOn) {
+					bgm.play().catch(() => { });
+				}
+
+				resumeBgmAfterCongrats = false;
+			});
+		}
+
+		return true;
+	}
+
 	const keyboard = new Set();
 	const touchPointers = { up: new Set(), down: new Set(), left: new Set(), right: new Set() };
 	const visited = new Set();
@@ -286,52 +349,89 @@
 		}
 	}
 
-	function showToast(message) {
+	function showToast(message, timer = 2100) {
 		const el = $('toast');
 		el.textContent = message;
 		el.classList.add('show');
 		clearTimeout(toastTimer);
-		toastTimer = setTimeout(() => el.classList.remove('show'), 2100);
+		toastTimer = setTimeout(() => el.classList.remove('show'), timer);
 	}
 
 	function collectShards() {
 		let changed = false;
 		fragments.forEach(shard => {
 			if (!shard.got && Math.hypot(player.x - shard.x, player.y - shard.y) < 31) {
-				shard.got = true; changed = true;
-				beep(680, .08); beep(940, .1, .08);
-				showToast('DATA SHARD COLLECTED  +100 XP');
+				shard.got = true;
+				changed = true;
+				showToast('DATA SHARD COLLECTED +100 XP');
 			}
 		});
-		if (changed) updateMission();
+		if (changed) {
+			updateMission();
+			const milestoneReached = checkCongratsMilestone();
+			if (soundOn && !milestoneReached) {
+				levelUpAudio.currentTime = 0;
+				levelUpAudio.play().catch(() => { });
+			}
+		}
 	}
 
 	function movePlayer(dt) {
-		if (!started || modalOpen || helpOpen) return;
+		if (!started || modalOpen || helpOpen) {
+			syncWalkAudio(false);
+			return;
+		}
+
+		const previousX = player.x;
+		const previousY = player.y;
+
 		const input = getInput();
 		let dx = input.x, dy = input.y;
+
 		if (dx || dy) {
 			moveTarget = null;
+
 			const length = Math.hypot(dx, dy) || 1;
-			dx /= length; dy /= length;
+			dx /= length;
+			dy /= length;
+
 			player.dir = Math.atan2(dx, -dy);
 			player.walk += dt * 11;
+
 			moveAxis('x', dx * player.speed * dt);
 			moveAxis('y', dy * player.speed * dt);
+
 		} else if (moveTarget) {
 			const dxTarget = moveTarget.x - player.x;
 			const dyTarget = moveTarget.y - player.y;
 			const distance = Math.hypot(dxTarget, dyTarget);
-			if (distance < 12) moveTarget = null;
-			else {
+
+			if (distance < 12) {
+				moveTarget = null;
+			} else {
 				const step = Math.min(player.speed * dt, distance);
-				const ndx = dxTarget / distance, ndy = dyTarget / distance;
+				const ndx = dxTarget / distance;
+				const ndy = dyTarget / distance;
+
 				player.dir = Math.atan2(ndx, -ndy);
-				moveAxis('x', ndx * step); moveAxis('y', ndy * step);
-				if (Math.hypot(moveTarget.x - player.x, moveTarget.y - player.y) < 14) moveTarget = null;
+
+				moveAxis('x', ndx * step);
+				moveAxis('y', ndy * step);
+
+				if (Math.hypot(moveTarget.x - player.x, moveTarget.y - player.y) < 14) {
+					moveTarget = null;
+				}
 			}
 		}
+
 		collectShards();
+
+		const moved = Math.hypot(
+			player.x - previousX,
+			player.y - previousY
+		) > 0.1;
+
+		syncWalkAudio(moved);
 	}
 
 	function updateHud() {
@@ -411,7 +511,7 @@
 	function openModal(node) {
 		if (!node) return;
 		modalOpen = true; moveTarget = null; keyboard.clear();
-		visited.add(node.id); updateMission();
+		visited.add(node.id); updateMission(); checkCongratsMilestone();
 		$('modal-eyebrow').textContent = `LOCATION / ${node.number} · ${node.zone}`;
 		$('modal-title').textContent = node.title;
 		$('modal-content').innerHTML = contentFor(node.id);
@@ -455,7 +555,7 @@
 			const oscillator = audioContext.createOscillator(), gain = audioContext.createGain();
 			const start = audioContext.currentTime + delay;
 			oscillator.type = 'sine'; oscillator.frequency.value = frequency;
-			gain.gain.setValueAtTime(.0001, start); gain.gain.exponentialRampToValueAtTime(.04, start + .012);
+			gain.gain.setValueAtTime(.0001, start); gain.gain.exponentialRampToValueAtTime(.06, start + .012);
 			gain.gain.exponentialRampToValueAtTime(.0001, start + duration);
 			oscillator.connect(gain); gain.connect(audioContext.destination);
 			oscillator.start(start); oscillator.stop(start + duration + .02);
@@ -591,12 +691,33 @@
 	$('help-close').addEventListener('click', closeHelp);
 	$('help-understood').addEventListener('click', closeHelp);
 	$('help-layer').addEventListener('click', event => { if (event.target.matches('[data-close-help]')) closeHelp(); });
-	$('sound-toggle').addEventListener('click', () => {
-		soundOn = !soundOn;
-		$('sound-toggle').style.color = soundOn ? '#9d96ff' : '#d4dcff';
-		$('sound-toggle').textContent = soundOn ? '♫' : '♩';
-		if (soundOn) { beep(620, .08); showToast('SOUND EFFECTS ENABLED'); }
-		else showToast('SOUND EFFECTS MUTED');
+
+	const bgm = $('bgm');
+	congratsAudio.addEventListener('ended', () => {
+		if (resumeBgmAfterCongrats && soundOn) {
+			bgm.play().catch(() => { });
+		}
+
+		resumeBgmAfterCongrats = false;
+	});
+	const soundButton = $('sound-toggle');
+	bgm.volume = 0.30;
+	soundButton.addEventListener('click', async () => {
+		if (bgm.paused) {
+			try {
+				await bgm.play();
+				soundButton.textContent = '♫';
+				soundButton.style.color = '#9d96ff';
+				soundOn = true;
+			} catch (error) {
+				console.error(error);
+			}
+		} else {
+			bgm.pause();
+			soundButton.textContent = '♩';
+			soundButton.style.color = '#d4dcff';
+			soundOn = false;
+		}
 	});
 
 	function tick(timestamp) {

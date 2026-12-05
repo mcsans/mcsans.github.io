@@ -1,12 +1,8 @@
 const bgm = document.getElementById("bgm");
-
 bgm.volume = 0.30;
-
 document.addEventListener("click", function () {
-	if (bgm.paused) {
-		bgm.play().catch(console.error);
-	}
-});
+	bgm.play().catch(console.error);
+}, { once: true });
 
 document.addEventListener("contextmenu", e => {
 	e.preventDefault();
