@@ -1,0 +1,35 @@
+.profile-modal-copy p.bio-text {
+	white-space: pre-line;
+	line-height: 1.8;
+	margin: 0 0 10px !important;
+}
+
+.profile-modal-copy p.bio-text:last-of-type {
+	margin-bottom: 0 !important;
+}
+
+/* Custom Dark Scrollbar */
+.modal-content {
+    scrollbar-width: thin;
+    scrollbar-color: #8893B4 #101526;
+}
+
+/* Chrome, Edge, Safari */
+.modal-content::-webkit-scrollbar {
+    width: 7px;
+}
+
+.modal-content::-webkit-scrollbar-track {
+    background: #101526;
+    border-radius: 10px;
+}
+
+.modal-content::-webkit-scrollbar-thumb {
+    background: #51468f;
+    border-radius: 10px;
+    border: 1px solid #101526;
+}
+
+.modal-content::-webkit-scrollbar-thumb:hover {
+    background: #8274e8;
+}
