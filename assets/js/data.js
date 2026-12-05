@@ -43,7 +43,7 @@ window.PORTFOLIO_DATA = {
 		},
 		{
 			"label": "LinkedIn",
-			"url": "https://www.linkedin.com/in/mcsans/",
+			"url": "https://www.linkedin.com/in/moch-ihsan/",
 			"icon": "in"
 		},
 		{

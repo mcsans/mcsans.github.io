@@ -550,6 +550,13 @@
 		if (canStand(target.x, target.y)) { moveTarget = target; }
 	});
 
+	$('interaction-hint').addEventListener('click', (event) => {
+		event.preventDefault();
+
+		if (!started || modalOpen || helpOpen) return;
+
+		interact();
+	});
 	$('start-button').addEventListener('click', startGame);
 	$('modal-close').addEventListener('click', closeModal);
 	$('modal-done').addEventListener('click', closeModal);
